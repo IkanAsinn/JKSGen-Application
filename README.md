@@ -10,7 +10,7 @@ The key is made in your own browser with [Web Crypto](https://developer.mozilla.
 
 - An RSA 4096 key with a self-signed SHA-256 certificate
 - A PKCS #12 file encrypted with AES-256. `keytool` has used this format for `.jks` files since Java 9.
-- One password for both the keystore and the key
+- One password for both the keystore and the key, with the same rules as `keytool`: at least 6 characters, ASCII only
 
 ## Use it in GitHub Actions
 

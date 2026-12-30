@@ -50,12 +50,26 @@ test('unusual but allowed input', async () => {
   assert.match(run('keytool', ['-list', '-keystore', path, '-storepass:env', 'KS'], odd.password), /a\.b_c-1, /)
 })
 
+test('passwords follow the rules of keytool', async () => {
+  const cases = ['12345', '123456', ' a b c ', 'sandi\u00e9', 'kunci\u{1f415}x']
+  await Promise.all(cases.map(async (password, i) => {
+    const path = join(folder, `rule-${i}.jks`)
+    let accepted = true
+    try {
+      run('keytool', ['-genkeypair', '-keystore', path, '-alias', 'a', '-keyalg', 'RSA', '-dname', 'CN=a', '-storepass:env', 'KS'], password)
+    } catch { accepted = false }
+    assert.equal(problem({ ...input, password }) === null, accepted, JSON.stringify(password))
+    if (!accepted) return
+    writeFileSync(path, (await createKeystore({ ...input, password, size: 2048 })).file)
+    assert.match(run('keytool', ['-list', '-keystore', path, '-storepass:env', 'KS'], password), /PrivateKeyEntry/)
+  }))
+})
+
 test('input that would cause trouble is refused', () => {
   assert.equal(problem(input), null)
   assert.equal(problem({ ...input, name: ' ' })[0], 'name')
   assert.equal(problem({ ...input, alias: 'My App' })[0], 'alias')
   assert.equal(problem({ ...input, password: 'short' })[0], 'password')
-  assert.equal(problem({ ...input, password: 'kata sandi panjang' })[0], 'password')
   assert.equal(problem({ ...input, days: 365 })[0], 'years')
 })
 

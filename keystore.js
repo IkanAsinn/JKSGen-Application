@@ -155,8 +155,9 @@ export function problem({ name, alias, password, days }) {
   if (!name.trim() || name.length > 64) return ['name', 'Enter a name of up to 64 characters.']
   // Java turns aliases into lower case, so capitals would only cause confusion later.
   if (!/^[a-z0-9][a-z0-9._-]{0,62}$/.test(alias)) return ['alias', 'Use lower case letters, digits, dots, dashes or underscores.']
-  if (!/^[\x21-\x7e]+$/.test(password)) return ['password', 'Use only plain letters, digits and symbols, without spaces.']
-  if (password.length < 12) return ['password', 'Use at least 12 characters.']
+  // The same two rules as keytool.
+  if (password.length < 6) return ['password', 'Use at least 6 characters.']
+  if (!/^[\x20-\x7e]+$/.test(password)) return ['password', 'Use only plain letters, digits, symbols and spaces.']
   if (!(days >= 9125 && days <= 36500)) return ['years', 'Choose between 25 and 100 years.']
   return null
 }
