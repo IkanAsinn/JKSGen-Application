@@ -1,0 +1,134 @@
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-jksgen
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  # GHCR requires a lowercase repository path.
+  IMAGE_NAME: ikanasinn/jksgen-application
+
+jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
+
+  build:
+    name: Build and push image
+    needs: test
+    # Only main is deployed, also when the workflow is started by hand.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          # Must match the Dokploy host's architecture.
+          platforms: linux/arm64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Trigger Dokploy deployment
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DOKPLOY_URL: ${{ vars.DOKPLOY_URL }}
+      DOKPLOY_APPLICATION_ID: ${{ vars.DOKPLOY_APPLICATION_ID }}
+      DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+    steps:
+      - name: Check configuration
+        run: |
+          missing=0
+          for name in DOKPLOY_URL DOKPLOY_APPLICATION_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Repository variable $name is not set (Settings → Secrets and variables → Actions → Variables)."
+              missing=1
+            fi
+          done
+          if [ -z "$DOKPLOY_API_KEY" ]; then
+            echo "::error::Repository secret DOKPLOY_API_KEY is not set."
+            missing=1
+          fi
+          exit $missing
+
+      # Dokploy builds nothing: it runs the image that was made above. The tag of this exact commit is
+      # used rather than :latest, so an old cached image is never reused, and re-running an older
+      # workflow run is a rollback.
+      #
+      # saveDockerProvider REPLACES the stored registry credentials, so they are sent only when both
+      # GHCR_USER and GHCR_TOKEN exist. Without them the package must be public for the host to pull it.
+      - name: Pin image to this commit
+        env:
+          GHCR_USER: ${{ secrets.GHCR_USER }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+        run: |
+          IMAGE="${REGISTRY}/${IMAGE_NAME}:${GITHUB_SHA:0:7}"
+          echo "Pinning image to ${IMAGE}"
+          if [ -z "$GHCR_USER" ] || [ -z "$GHCR_TOKEN" ]; then GHCR_USER=""; GHCR_TOKEN=""; fi
+          jq -n \
+            --arg id "$DOKPLOY_APPLICATION_ID" \
+            --arg image "$IMAGE" \
+            --arg user "$GHCR_USER" \
+            --arg token "$GHCR_TOKEN" \
+            '{applicationId: $id,
+              dockerImage: $image,
+              username: (if $user == "" then null else $user end),
+              password: (if $token == "" then null else $token end),
+              registryUrl: null}' \
+          | curl --fail --silent --show-error --request POST \
+              --header "accept: application/json" \
+              --header "Content-Type: application/json" \
+              --header "x-api-key: $DOKPLOY_API_KEY" \
+              --data @- \
+              "${DOKPLOY_URL%/}/api/application.saveDockerProvider"
+
+      - name: Trigger Dokploy deployment
+        run: |
+          jq -n --arg id "$DOKPLOY_APPLICATION_ID" '{applicationId: $id}' \
+          | curl --fail --silent --show-error --request POST \
+              --header "accept: application/json" \
+              --header "Content-Type: application/json" \
+              --header "x-api-key: $DOKPLOY_API_KEY" \
+              --data @- \
+              "${DOKPLOY_URL%/}/api/application.deploy"

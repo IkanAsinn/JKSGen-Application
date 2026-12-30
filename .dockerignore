@@ -1,0 +1,12 @@
+# Send only what the image needs.
+*
+!nginx.conf
+!index.html
+!app.js
+!keystore.js
+!style.css
+!logo.svg
+!favicon.svg
+!favicon.ico
+!manifest.webmanifest
+!icons
