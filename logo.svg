@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>JKSGen</title>
+  <rect width="64" height="64" rx="14" fill="#141817"/>
+  <!-- The letter J, with the two teeth of a key. -->
+  <path fill="none" stroke="#ffd23f" stroke-width="9" d="M29 13.5H45.5V37a14.5 14.5 0 0 1-29 0M45.5 25.5H35"/>
+</svg>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The browser itself blocks every connection this page could try to make. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Create an Android signing keystore (.jks) and its Base64 text in your own browser. Nothing is uploaded.">
+<title>JKSGen: Android keystore generator</title>
+<meta name="theme-color" content="#ffd23f">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <p class="brand"><img src="logo.svg" alt="" width="32" height="32">JKSGen</p>
+    <h1>Create an Android signing keystore</h1>
+    <p>You get a <b>.jks</b> file and its <b>Base64</b> text. The key is made on this device and is never uploaded. You can turn on airplane mode before you start.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <noscript><p class="alert">This page needs JavaScript.</p></noscript>
+  <p class="alert" id="unsupported" hidden>This browser cannot create keys here. Open the page over HTTPS in a current browser.</p>
+
+  <form id="form" novalidate>
+    <div class="field">
+      <label for="name">App or publisher name</label>
+      <input id="name" value="" placeholder="My App" autocomplete="off" aria-describedby="name-help name-error">
+      <p class="help" id="name-help">Anyone who has your app can read this name.</p>
+      <p class="error" id="name-error" role="alert"></p>
+    </div>
+    <div class="field">
+      <label for="alias">Key alias</label>
+      <input id="alias" placeholder="myapp" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="alias-help alias-error">
+      <p class="help" id="alias-help">A short name for the key inside the file.</p>
+      <p class="error" id="alias-error" role="alert"></p>
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <div class="row">
+        <input id="password" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="password-help password-error">
+        <button type="button" class="quiet" id="hide" aria-pressed="false">Hide</button>
+        <button type="button" class="quiet" id="renew">New password</button>
+      </div>
+      <p class="help" id="password-help">Used for both the keystore and the key. A strong one is filled in for you.</p>
+      <p class="error" id="password-error" role="alert"></p>
+    </div>
+    <div class="field">
+      <label for="years">Valid for (years)</label>
+      <input id="years" type="number" inputmode="numeric" min="25" max="100" value="30" aria-describedby="years-help years-error">
+      <p class="help" id="years-help">This cannot be extended later. Google recommends at least 25.</p>
+      <p class="error" id="years-error" role="alert"></p>
+    </div>
+    <button class="main" id="create">Create keystore</button>
+    <p class="help" id="status" role="status"></p>
+  </form>
+
+  <section id="result" hidden aria-labelledby="done">
+    <h2 id="done" tabindex="-1">Your keystore is ready</h2>
+    <p class="alert"><b>Save it before you close this page.</b> There is no copy anywhere else. Without this file and its password you cannot sign updates for your app with the same key.</p>
+
+    <h3>Files</h3>
+    <div class="files">
+      <a class="main" id="save-jks">Download .jks</a>
+      <a class="second" id="save-text">Download Base64 (.txt)</a>
+    </div>
+
+    <h3>GitHub secrets</h3>
+    <p>Add these in your repository under Settings, Secrets and variables, Actions. If your workflow uses other names, use those.</p>
+    <dl id="secrets">
+      <div><dt>KEYSTORE_BASE64</dt><dd id="out-base64"></dd><button type="button" class="quiet" data-copy="base64">Copy</button></div>
+      <div><dt>KEYSTORE_PASSWORD</dt><dd id="out-password"></dd><button type="button" class="quiet" data-copy="password">Copy</button></div>
+      <div><dt>KEY_ALIAS</dt><dd id="out-alias"></dd><button type="button" class="quiet" data-copy="alias">Copy</button></div>
+    </dl>
+    <p class="help" id="copied" role="status"></p>
+
+    <h3>Certificate</h3>
+    <dl class="plain">
+      <div><dt>SHA-256</dt><dd id="out-sha256"></dd></div>
+      <div><dt>SHA-1</dt><dd id="out-sha1"></dd></div>
+      <div><dt>Valid until</dt><dd id="out-until"></dd></div>
+    </dl>
+
+    <h3>Keep it safe</h3>
+    <ul>
+      <li>Keep the .jks file and the password in two safe places, such as a password manager and a USB drive.</li>
+      <li>Never commit either of them to a repository or send them in a chat.</li>
+      <li>Delete the Base64 file once the secret is saved. It holds the same key.</li>
+    </ul>
+    <button type="button" class="second" id="again">Clear and start over</button>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>RSA 4096, SHA-256, PKCS #12: the same format <code>keytool</code> writes. <a href="https://github.com/IkanAsinn/JKSGen-Application">Source code</a></p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

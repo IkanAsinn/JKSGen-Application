@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- The logo redrawn on a 16 pixel grid, so that it stays sharp in a browser tab. -->
+  <rect width="16" height="16" rx="3" fill="#141817"/>
+  <path fill="#ffd23f" d="M7 2h6v7.500a4.750 4.750 0 0 1-9.500 0h2.500a2.250 2.250 0 0 0 4.500 0V8H8.500V6H10.500V4.500H7z"/>
+</svg>
